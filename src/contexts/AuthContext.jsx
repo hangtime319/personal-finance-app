@@ -23,8 +23,12 @@ export const AuthProvider = ({ children }) => {
     getInitialSession();
 
     // Listener para mudanças de estado de autenticação (login, logout, token refreshed)
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
+        setUser(null);
+      } else {
+        setUser(session?.user ?? null);
+      }
       setLoading(false);
     });
 
@@ -53,11 +57,13 @@ export const AuthProvider = ({ children }) => {
     return data;
   };
 
-  const logout = async () => {
+  const signOut = async () => {
+    setUser(null);
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
-    setUser(null);
   };
+
+  const logout = signOut;
 
   const updateUserName = async (newName) => {
     const { data, error } = await supabase.auth.updateUser({
@@ -75,6 +81,7 @@ export const AuthProvider = ({ children }) => {
     loading,
     login,
     register,
+    signOut,
     logout,
     updateUserName,
   };

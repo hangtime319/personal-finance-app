@@ -47,8 +47,9 @@ const MONTH_NAMES = [
 export default function Statement() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { transactions = [], isLoading, currentDateFilter, setCurrentDateFilter } = useTransactions();
+  const { transactions = [], categories = [], isLoading, currentDateFilter, setCurrentDateFilter } = useTransactions();
   const [activeTypeFilter, setActiveTypeFilter] = useState('all');
+  const [selectedCategory, setSelectedCategory] = useState('all');
   const [isAccountsModalOpen, setIsAccountsModalOpen] = useState(false);
 
   const { totalIncome, totalExpense, balance } = useMemo(() => {
@@ -68,7 +69,21 @@ export default function Statement() {
 
   const groupedTransactions = useMemo(() => {
     const groups = {};
-    const filteredTransactions = transactions.filter(t => activeTypeFilter === 'all' ? true : t.type === activeTypeFilter);
+    const filteredTransactions = transactions.filter(t => {
+      // Filtro por Tipo ('all', 'income', 'expense')
+      if (activeTypeFilter !== 'all' && t.type !== activeTypeFilter) {
+        return false;
+      }
+      // Filtro por Categoria ('all' ou nome da categoria)
+      if (selectedCategory !== 'all') {
+        const catName = t.category?.name || t.category_name || t.category;
+        if (catName !== selectedCategory) {
+          return false;
+        }
+      }
+      return true;
+    });
+
     filteredTransactions.forEach(tx => {
       const key = tx.date ? tx.date.split('T')[0] : '1970-01-01';
       if (!groups[key]) groups[key] = [];
@@ -91,7 +106,7 @@ export default function Statement() {
         dailyTotal
       };
     });
-  }, [transactions, activeTypeFilter]);
+  }, [transactions, activeTypeFilter, selectedCategory]);
 
   const currentMonthLabel = currentDateFilter
     ? `${MONTH_NAMES[currentDateFilter.month]} ${currentDateFilter.year}`
@@ -137,7 +152,7 @@ export default function Statement() {
             </button>
           </div>
           
-          <div className="px-margin-mobile pb-3 flex items-center justify-between gap-2">
+          <div className="px-margin-mobile pb-3 flex items-center justify-center">
             <div className="flex items-center bg-white dark:bg-slate-800 rounded-full p-1 border border-gray-200 dark:border-slate-700 shadow-sm dark:shadow-none">
               <button onClick={handlePrevMonth} className="cursor-pointer w-7 h-7 rounded-full flex items-center justify-center text-gray-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-50 hover:bg-gray-100 dark:hover:bg-slate-700 active:scale-90 transition-all" type="button">
                 <span className="material-symbols-outlined text-[18px]">chevron_left</span>
@@ -150,11 +165,6 @@ export default function Statement() {
                 <span className="material-symbols-outlined text-[18px]">chevron_right</span>
               </button>
             </div>
-            
-            <button onClick={() => alert('Filtros avançados por categoria em breve!')} className="cursor-pointer flex items-center gap-1.5 bg-white dark:bg-slate-800 hover:bg-gray-50 dark:hover:bg-slate-700 active:scale-95 transition-all px-3 py-1.5 rounded-full border border-gray-200 dark:border-slate-700 text-slate-800 dark:text-white shadow-sm dark:shadow-none" type="button">
-              <span className="material-symbols-outlined text-[18px] text-primary">tune</span>
-              <span className="text-label-md font-label-md">Filtros</span>
-            </button>
           </div>
 
           <div className="px-margin-mobile pb-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
@@ -237,6 +247,21 @@ export default function Statement() {
               </div>
             </div>
           </section>
+
+          {/* Filtro por Categoria */}
+          <div className="mb-4 flex items-center justify-between">
+            <label className="text-sm font-medium text-slate-600 dark:text-gray-300">Filtrar por Categoria:</label>
+            <select 
+              value={selectedCategory} 
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-sm rounded-lg focus:ring-primary focus:border-primary block p-2.5"
+            >
+              <option value="all">Todas as Categorias</option>
+              {categories.map((cat) => (
+                <option key={cat.id} value={cat.name}>{cat.name}</option>
+              ))}
+            </select>
+          </div>
 
           {/* Transaction List Grouped by Date */}
           <section aria-label="Lista de Transações Agrupadas" className="space-y-5">

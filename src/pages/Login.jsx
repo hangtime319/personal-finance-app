@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { supabase } from '../services/supabaseClient';
+import PrivacyModal from '../components/PrivacyModal';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -17,6 +19,15 @@ export default function Login() {
   const [successMessage, setSuccessMessage] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // Estados dos Modais UX
+  const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+  const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
+  const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotMessage, setForgotMessage] = useState('');
+  const [forgotIsError, setForgotIsError] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
@@ -28,14 +39,33 @@ export default function Login() {
         await login(email, password);
         navigate('/');
       } else {
-        await register(email, password, {
-          data: { full_name: name },
+        const { data, error: signUpError } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { display_name: name, full_name: name },
+          },
         });
-        setSuccessMessage('Conta criada com sucesso! Caso necessário, confirme seu e-mail.');
-        // Se a conta for auto-confirmada no Supabase, redirecionar
-        setTimeout(() => {
-          navigate('/');
-        }, 1500);
+
+        if (signUpError) {
+          let msg = signUpError.message;
+          if (msg.includes('User already registered')) {
+            msg = 'Este e-mail já está cadastrado em outra conta. Tente fazer login.';
+          } else if (msg.includes('Password should be at least')) {
+            msg = 'A senha deve conter pelo menos 6 caracteres.';
+          }
+          setError(msg);
+          return;
+        }
+
+        // O pulo do gato: verifica se o e-mail já existia e foi bloqueado silenciosamente (Email Enumeration Protection)
+        if (data?.user && data.user.identities && data.user.identities.length === 0) {
+          setError('Este e-mail já está cadastrado em outra conta. Tente fazer login.');
+          return;
+        }
+
+        // Se passou por tudo, é um usuário novo de verdade
+        setIsConfirmModalOpen(true);
       }
     } catch (err) {
       console.error('[Login Error]:', err);
@@ -52,6 +82,35 @@ export default function Login() {
       setError(msg);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleResetPassword = async (e) => {
+    if (e) e.preventDefault();
+    if (!forgotEmail || !forgotEmail.trim()) {
+      setForgotMessage('Por favor, informe seu e-mail.');
+      setForgotIsError(true);
+      return;
+    }
+
+    try {
+      setIsResetting(true);
+      setForgotMessage('');
+      setForgotIsError(false);
+      const { error: resetErr } = await supabase.auth.resetPasswordForEmail(forgotEmail.trim());
+      if (resetErr) throw resetErr;
+      setForgotMessage('Link de recuperação enviado! Verifique seu e-mail.');
+      setForgotIsError(false);
+    } catch (err) {
+      console.error('[ResetPassword Error]:', err);
+      let msg = err?.message || 'Erro ao enviar e-mail de recuperação.';
+      if (msg.includes('Unable to validate email address')) {
+        msg = 'Endereço de e-mail inválido.';
+      }
+      setForgotMessage(msg);
+      setForgotIsError(true);
+    } finally {
+      setIsResetting(false);
     }
   };
 
@@ -216,9 +275,18 @@ export default function Login() {
                   />
                   <span className="font-body-sm text-body-sm text-on-surface-variant">Lembrar deste dispositivo</span>
                 </label>
-                <a href="#recuperar-senha" onClick={(e) => { e.preventDefault(); alert('Em breve funcionalidade de recuperação por e-mail.'); }} className="font-label-md text-label-md text-primary hover:underline underline-offset-2 transition-colors">
-                  Esqueceu sua senha?
-                </a>
+                <button 
+                  type="button"
+                  onClick={() => {
+                    setIsForgotModalOpen(true);
+                    setForgotEmail(email);
+                    setForgotMessage('');
+                    setForgotIsError(false);
+                  }} 
+                  className="text-sm text-primary hover:underline cursor-pointer"
+                >
+                  Esqueci minha senha
+                </button>
               </div>
             )}
 
@@ -243,60 +311,134 @@ export default function Login() {
               </button>
             </div>
           </form>
-
-          {/* Divisor Social */}
-          <div className="relative my-6 text-center">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-outline-variant/30"></div>
-            </div>
-            <span className="relative px-3 bg-background font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">
-              Ou continue com
-            </span>
-          </div>
-
-          {/* Botões de Login Social */}
-          <div className="grid grid-cols-2 gap-3">
-            <button 
-              onClick={() => alert('Login social em desenvolvimento.')} 
-              className="h-12 px-4 rounded-xl bg-surface-container-low border border-outline-variant/40 hover:bg-surface-container hover:border-outline-variant/70 flex items-center justify-center gap-2.5 text-on-surface transition-all active:scale-[0.98]" 
-              type="button"
-            >
-              <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
-                <path d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z" fill="#4285F4"></path>
-                <path d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.35 24 12 24z" fill="#34A853"></path>
-                <path d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.98 0 12s.45 3.82 1.25 5.42l4.03-3.15z" fill="#FBBC05"></path>
-                <path d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.35 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z" fill="#EA4335"></path>
-              </svg>
-              <span className="font-label-md text-label-md">Google</span>
-            </button>
-            <button 
-              onClick={() => alert('Login social em desenvolvimento.')} 
-              className="h-12 px-4 rounded-xl bg-surface-container-low border border-outline-variant/40 hover:bg-surface-container hover:border-outline-variant/70 flex items-center justify-center gap-2.5 text-on-surface transition-all active:scale-[0.98]" 
-              type="button"
-            >
-              <svg className="w-5 h-5 fill-current shrink-0" viewBox="0 0 24 24">
-                <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.75 1.04-1.8 0.93-2.85-.9.04-1.98.6-2.61 1.34-.55.63-1.03 1.66-.9 2.69 1 .08 2.01-.51 2.58-1.18z"></path>
-              </svg>
-              <span className="font-label-md text-label-md">Apple</span>
-            </button>
-          </div>
         </div>
 
         {/* Rodapé de Termos */}
         <footer className="w-full pt-8 flex flex-col items-center text-center space-y-3">
-          <div className="flex items-center gap-2 text-on-surface-variant/80 font-body-sm text-body-sm">
-            <span className="material-symbols-outlined text-base text-primary">fingerprint</span>
-            <span>Acesso biométrico disponível após o primeiro login</span>
-          </div>
           <p className="font-body-sm text-body-sm text-on-surface-variant max-w-xs leading-relaxed">
             Ao continuar, você concorda com nossos{' '}
-            <a href="#termos" className="text-on-surface underline hover:text-primary transition-colors">Termos de Uso</a>{' '}
+            <button
+              type="button"
+              onClick={() => setIsPrivacyOpen(true)}
+              className="text-primary cursor-pointer hover:underline inline-block font-medium"
+            >
+              Termos de Uso
+            </button>{' '}
             e{' '}
-            <a href="#privacidade" className="text-on-surface underline hover:text-primary transition-colors">Política de Privacidade</a>{' '}
+            <button
+              type="button"
+              onClick={() => setIsPrivacyOpen(true)}
+              className="text-primary cursor-pointer hover:underline inline-block font-medium"
+            >
+              Política de Privacidade
+            </button>{' '}
             conforme as diretrizes da LGPD.
           </p>
         </footer>
       </main>
+
+      {/* Passo 1: Modal de Aviso de E-mail de Confirmação */}
+      {isConfirmModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-800 shadow-xl rounded-2xl p-6 w-full max-w-sm text-center border border-gray-200 dark:border-slate-700 flex flex-col items-center gap-4">
+            <div className="w-14 h-14 rounded-full bg-emerald-500/20 text-emerald-500 flex items-center justify-center border border-emerald-500/30">
+              <span className="material-symbols-outlined text-3xl">mark_email_unread</span>
+            </div>
+            <div>
+              <h3 className="text-headline-sm font-headline-sm font-bold text-slate-800 dark:text-white mb-2">
+                Verifique seu e-mail
+              </h3>
+              <p className="text-body-sm font-body-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+                Criamos sua conta! Enviamos um link de confirmação para o seu e-mail. Acesse sua caixa de entrada (ou pasta de spam) para ativar seu acesso.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setIsConfirmModalOpen(false);
+                setIsLogin(true);
+                navigate('/login');
+              }}
+              className="w-full h-12 rounded-xl bg-primary text-on-primary font-label-lg font-bold hover:brightness-105 active:scale-[0.98] transition-all shadow-md cursor-pointer mt-2"
+            >
+              Ir para o Login
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Passo 2: Modal de Recuperação de Senha */}
+      {isForgotModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-slate-800 shadow-xl rounded-2xl p-6 w-full max-w-sm border border-gray-200 dark:border-slate-700 flex flex-col gap-4 text-slate-900 dark:text-white">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-primary/20 text-primary flex items-center justify-center shrink-0 border border-primary/30">
+                <span className="material-symbols-outlined text-xl">lock_reset</span>
+              </div>
+              <h3 className="text-headline-sm font-headline-sm font-bold text-slate-800 dark:text-white">
+                Recuperar Senha
+              </h3>
+            </div>
+
+            <p className="text-body-sm font-body-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+              Informe seu e-mail cadastrado e enviaremos as instruções para você redefinir sua senha.
+            </p>
+
+            <form onSubmit={handleResetPassword} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1" htmlFor="forgot-email">
+                  E-mail cadastrado
+                </label>
+                <input
+                  id="forgot-email"
+                  type="email"
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder="seu.email@exemplo.com"
+                  className="w-full h-12 px-4 bg-gray-50 dark:bg-slate-700 border border-gray-300 dark:border-transparent text-slate-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary text-body-md transition-all"
+                  required
+                />
+              </div>
+
+              {forgotMessage && (
+                <p className={`text-sm font-medium ${forgotIsError ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                  {forgotMessage}
+                </p>
+              )}
+
+              <div className="grid grid-cols-2 gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsForgotModalOpen(false)}
+                  className="h-11 rounded-xl bg-gray-100 dark:bg-slate-700 hover:bg-gray-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-label-md font-semibold transition-all cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isResetting}
+                  className="h-11 rounded-xl bg-primary text-on-primary font-label-md font-semibold hover:brightness-105 active:scale-[0.98] transition-all shadow-md cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
+                >
+                  {isResetting ? (
+                    <>
+                      <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
+                      <span>Enviando...</span>
+                    </>
+                  ) : (
+                    <span>Enviar Link</span>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Privacidade (LGPD) */}
+      <PrivacyModal
+        isOpen={isPrivacyOpen}
+        onClose={() => setIsPrivacyOpen(false)}
+      />
     </div>
   );
 }

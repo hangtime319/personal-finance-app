@@ -1,19 +1,18 @@
 import React, { createContext, useState, useEffect, useCallback } from 'react';
 import { supabase } from '../services/supabaseClient';
+import { useAuth } from '../hooks/useAuth';
+
+// Trava Global no Escopo do Módulo (Module Scope) para evitar race conditions entre múltiplos componentes/chamadas
+let isInjectingGlobal = false;
 
 /**
  * Contexto Central de Transações e Categorias do Aplicativo 'Bolso'
- *
- * Gerencia:
- * - Lista de transações (transactions) do mês selecionado/vigente com relação à categoria (JOIN)
- * - Lista de categorias dinâmicas (categories) gerenciáveis pelo usuário
- * - Estados booleanos e de feedback: isLoading e hasError (com mensagem descritiva)
- * - Validação prévia em memória (pre-flight) garantindo que o category_id existe antes de enviar ao Supabase
- * - Atualização imediata do estado local pós mutações (insert, update, delete) sem recarregar a página
  */
 export const TransactionsContext = createContext(null);
 
 export const TransactionsProvider = ({ children }) => {
+  const { user } = useAuth();
+
   const [transactions, setTransactions] = useState([]);
   const [categories, setCategories] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -25,7 +24,7 @@ export const TransactionsProvider = ({ children }) => {
     const now = new Date();
     return {
       year: now.getFullYear(),
-      month: now.getMonth(), // 0-indexed (0 = Jan, 8 = Set, etc.)
+      month: now.getMonth(), // 0-indexed
     };
   });
 
@@ -44,43 +43,96 @@ export const TransactionsProvider = ({ children }) => {
   }, []);
 
   /**
-   * 1. BUSCAR CATEGORIAS (fetchCategories)
-   * Carrega todas as categorias cadastradas no banco de dados ordenadas alfabeticamente.
+   * Limpa integralmente todos os dados do estado local (usado no Logout)
    */
-  const fetchCategories = useCallback(async () => {
+  const clearAllData = useCallback(() => {
+    isInjectingGlobal = false;
+    setTransactions([]);
+    setCategories([]);
+    setIsLoading(false);
+    setHasError(false);
+    setErrorMessage(null);
+  }, []);
+
+  /**
+   * 1. BUSCAR CATEGORIAS (fetchCategories)
+   * Filtra estritamente pelo user_id autenticado.
+   */
+  const fetchCategories = useCallback(async (explicitUserId) => {
+    const targetUserId = explicitUserId || user?.id;
+    if (!targetUserId) {
+      setCategories([]);
+      return [];
+    }
     try {
       clearError();
       const { data, error } = await supabase
         .from('categories')
         .select('*')
+        .eq('user_id', targetUserId)
         .order('name', { ascending: true });
 
       if (error) throw error;
 
-      setCategories(data || []);
-      return data || [];
+      if (data && data.length > 0) {
+        // Se já tem categorias, exibe na tela
+        setCategories(data);
+        return data;
+      } else if (!isInjectingGlobal) {
+        // Se não tem, vamos criar e exibir na mesma requisição
+        isInjectingGlobal = true;
+
+        const defaultCategories = [
+          { name: 'Alimentação', type: 'expense', user_id: targetUserId },
+          { name: 'Farmácia', type: 'expense', user_id: targetUserId },
+          { name: 'Conta fixa', type: 'expense', user_id: targetUserId },
+          { name: 'Gasto Extra', type: 'expense', user_id: targetUserId },
+          { name: 'Transporte', type: 'expense', user_id: targetUserId },
+        ];
+
+        // O .select() no final é crucial: ele retorna as categorias já com os IDs gerados pelo banco
+        const { data: insertedData, error: insertError } = await supabase
+          .from('categories')
+          .insert(defaultCategories)
+          .select();
+
+        if (insertError) throw insertError;
+
+        if (insertedData) {
+          setCategories(insertedData); // Atualiza a tela na hora!
+          return insertedData;
+        }
+      }
+      return [];
     } catch (error) {
+      console.error('Erro ao buscar/injetar categorias:', error);
       reportError(error);
       throw error;
+    } finally {
+      isInjectingGlobal = false;
     }
-  }, [clearError, reportError]);
+  }, [user?.id, clearError, reportError]);
 
   /**
    * 2. BUSCAR TRANSAÇÕES DO MÊS (fetchTransactions)
-   * Busca todas as transações do mês vigente (ou do período informado via parâmetro)
-   * trazendo os dados completos da categoria associada via relacionamento (category_id FK).
+   * Filtra estritamente pelo user_id autenticado.
    */
-  const fetchTransactions = useCallback(async (filters = {}) => {
+  const fetchTransactions = useCallback(async (filters = {}, explicitUserId) => {
+    const targetUserId = explicitUserId || (typeof filters === 'string' ? filters : user?.id);
+    const filterObj = typeof filters === 'object' && filters !== null ? filters : {};
+
+    if (!targetUserId) {
+      setTransactions([]);
+      return [];
+    }
     try {
       setIsLoading(true);
       clearError();
 
-      const year = filters.year ?? currentDateFilter.year;
-      const month = filters.month ?? currentDateFilter.month;
+      const year = filterObj.year ?? currentDateFilter.year;
+      const month = filterObj.month ?? currentDateFilter.month;
 
-      // Primeiro dia do mês (ex: 2026-09-01)
       const startDate = new Date(year, month, 1).toISOString().split('T')[0];
-      // Último dia do mês (ex: 2026-09-30)
       const endDate = new Date(year, month + 1, 0).toISOString().split('T')[0];
 
       const { data, error } = await supabase
@@ -94,6 +146,7 @@ export const TransactionsProvider = ({ children }) => {
             color
           )
         `)
+        .eq('user_id', targetUserId)
         .gte('date', startDate)
         .lte('date', endDate)
         .order('date', { ascending: false })
@@ -109,13 +162,14 @@ export const TransactionsProvider = ({ children }) => {
     } finally {
       setIsLoading(false);
     }
-  }, [currentDateFilter, clearError, reportError]);
+  }, [user?.id, currentDateFilter, clearError, reportError]);
 
   /**
-   * BUSCA TRANSAÇÕES POR DATA E PERÍODO SEM MUTAR ESTADO GLOBAL (getTransactionsByDate)
-   * Suporta os períodos 'monthly' e 'annual'.
+   * BUSCA TRANSAÇÕES POR DATA E PERÍODO (getTransactionsByDate)
+   * Filtra estritamente pelo user_id autenticado.
    */
   const getTransactionsByDate = useCallback(async (dateInput, period = 'monthly') => {
+    if (!user?.id) return [];
     try {
       const d = dateInput ? new Date(dateInput) : new Date();
       const year = d.getFullYear();
@@ -141,6 +195,7 @@ export const TransactionsProvider = ({ children }) => {
             color
           )
         `)
+        .eq('user_id', user.id)
         .gte('date', startDate)
         .lte('date', endDate)
         .order('date', { ascending: false })
@@ -152,12 +207,10 @@ export const TransactionsProvider = ({ children }) => {
       console.error('[getTransactionsByDate Error]:', error);
       throw error;
     }
-  }, []);
+  }, [user?.id]);
 
   /**
-   * VALIDAÇÃO PRE-FLIGHT DE CATEGORIA:
-   * Valida se o category_id existe na lista local de categorias carregadas.
-   * Não dispara requisição de rede se o id não existir localmente.
+   * VALIDAÇÃO PRE-FLIGHT DE CATEGORIA
    */
   const validateCategoryIdPreflight = useCallback((categoryId) => {
     if (!categoryId) {
@@ -174,25 +227,17 @@ export const TransactionsProvider = ({ children }) => {
 
   /**
    * 3. ADICIONAR TRANSAÇÃO (addTransaction)
-   * Validação rigorosa em memória antes do envio. Atualiza o estado local imediatamente em caso de sucesso.
-   *
-   * @param {Object} transactionData - { title, amount, type ('expense'|'income'), category_id, date, notes }
+   * Passo 2: Vinculação Obrigatória de user_id ({ ...transactionData, user_id: user.id })
    */
   const addTransaction = useCallback(async (transactionData) => {
+    if (!user?.id) return Promise.reject(new Error('Usuário não autenticado.'));
     try {
       clearError();
-
-      // Regra de Validação Rigorosa (Pre-flight): verifica integridade com categories local
       validateCategoryIdPreflight(transactionData?.category_id);
 
       const payload = {
-        title: transactionData.title,
-        amount: Number(transactionData.amount),
-        type: transactionData.type || 'expense',
-        category_id: transactionData.category_id,
-        date: transactionData.date || new Date().toISOString().split('T')[0],
-        notes: transactionData.notes || null,
-        user_id: transactionData.user_id || null,
+        ...transactionData,
+        user_id: user.id,
       };
 
       const { data, error } = await supabase
@@ -211,23 +256,20 @@ export const TransactionsProvider = ({ children }) => {
 
       if (error) throw error;
 
-      // Atualização imediata do array local (unshift / prepend)
       setTransactions((prev) => [data, ...prev]);
       return data;
     } catch (error) {
       reportError(error);
       return Promise.reject(error);
     }
-  }, [categories, validateCategoryIdPreflight, clearError, reportError]);
+  }, [user?.id, validateCategoryIdPreflight, clearError, reportError]);
 
   /**
    * 4. ATUALIZAR TRANSAÇÃO (updateTransaction)
-   * Se houver alteração de category_id, valida pre-flight. Atualiza o registro em memória imediatamente.
-   *
-   * @param {string} id - UUID da transação
-   * @param {Object} updatedFields - Campos parciais a serem atualizados
+   * Garante isolamento por ID da transação e user_id.
    */
   const updateTransaction = useCallback(async (id, updatedFields) => {
+    if (!user?.id) return Promise.reject(new Error('Usuário não autenticado.'));
     try {
       clearError();
 
@@ -235,7 +277,6 @@ export const TransactionsProvider = ({ children }) => {
         throw new Error('O ID da transação é obrigatório para atualização.');
       }
 
-      // Validação pre-flight se a categoria estiver sendo modificada
       if (updatedFields.category_id !== undefined) {
         validateCategoryIdPreflight(updatedFields.category_id);
       }
@@ -244,6 +285,7 @@ export const TransactionsProvider = ({ children }) => {
         .from('transactions')
         .update(updatedFields)
         .eq('id', id)
+        .eq('user_id', user.id)
         .select(`
           *,
           category:categories (
@@ -257,22 +299,20 @@ export const TransactionsProvider = ({ children }) => {
 
       if (error) throw error;
 
-      // Atualização imediata do array local substituindo a transação modificada
       setTransactions((prev) => prev.map((tx) => (tx.id === id ? data : tx)));
       return data;
     } catch (error) {
       reportError(error);
       return Promise.reject(error);
     }
-  }, [categories, validateCategoryIdPreflight, clearError, reportError]);
+  }, [user?.id, validateCategoryIdPreflight, clearError, reportError]);
 
   /**
    * 5. EXCLUIR TRANSAÇÃO (deleteTransaction)
-   * Remove no Supabase e filtra do array local imediatamente.
-   *
-   * @param {string} id - UUID da transação
+   * Filtra por id e user_id.
    */
   const deleteTransaction = useCallback(async (id) => {
+    if (!user?.id) return Promise.reject(new Error('Usuário não autenticado.'));
     try {
       clearError();
 
@@ -283,26 +323,25 @@ export const TransactionsProvider = ({ children }) => {
       const { error } = await supabase
         .from('transactions')
         .delete()
-        .eq('id', id);
+        .eq('id', id)
+        .eq('user_id', user.id);
 
       if (error) throw error;
 
-      // Atualização imediata no estado local sem recarregar a página
       setTransactions((prev) => prev.filter((tx) => tx.id !== id));
       return true;
     } catch (error) {
       reportError(error);
       return Promise.reject(error);
     }
-  }, [clearError, reportError]);
+  }, [user?.id, clearError, reportError]);
 
   /**
    * 6. ADICIONAR CATEGORIA (addCategory)
-   * Cria uma nova categoria dinâmica no banco e adiciona ao estado local.
-   *
-   * @param {Object} categoryData - { name, icon, color }
+   * Passo 2: Vinculação Obrigatória de user_id ({ ...categoryData, user_id: user.id })
    */
   const addCategory = useCallback(async (categoryData) => {
+    if (!user?.id) return Promise.reject(new Error('Usuário não autenticado.'));
     try {
       clearError();
 
@@ -311,10 +350,11 @@ export const TransactionsProvider = ({ children }) => {
       }
 
       const payload = {
+        ...categoryData,
         name: categoryData.name.trim(),
         icon: categoryData.icon || 'category',
         color: categoryData.color || '#10b981',
-        user_id: categoryData.user_id || null,
+        user_id: user.id,
       };
 
       const { data, error } = await supabase
@@ -325,23 +365,20 @@ export const TransactionsProvider = ({ children }) => {
 
       if (error) throw error;
 
-      // Atualização imediata do array local de categorias
       setCategories((prev) => [...prev, data]);
       return data;
     } catch (error) {
       reportError(error);
       return Promise.reject(error);
     }
-  }, [clearError, reportError]);
+  }, [user?.id, clearError, reportError]);
 
   /**
    * 7. ATUALIZAR CATEGORIA (updateCategory)
-   * Atualiza categoria no Supabase, reflete no estado local e propaga para transações em memória.
-   *
-   * @param {string} id - UUID da categoria
-   * @param {Object} updatedFields - { name?, icon?, color? }
+   * Filtra por id e user_id.
    */
   const updateCategory = useCallback(async (id, updatedFields) => {
+    if (!user?.id) return Promise.reject(new Error('Usuário não autenticado.'));
     try {
       clearError();
 
@@ -351,15 +388,13 @@ export const TransactionsProvider = ({ children }) => {
         .from('categories')
         .update(updatedFields)
         .eq('id', id)
+        .eq('user_id', user.id)
         .select()
         .single();
 
       if (error) throw error;
 
-      // 1. Atualiza lista de categorias local
       setCategories((prev) => prev.map((cat) => (cat.id === id ? data : cat)));
-
-      // 2. Propaga imediatamente para as transações em memória que usam esta categoria
       setTransactions((prev) =>
         prev.map((tx) => (tx.category_id === id ? { ...tx, category: data } : tx))
       );
@@ -369,15 +404,14 @@ export const TransactionsProvider = ({ children }) => {
       reportError(error);
       return Promise.reject(error);
     }
-  }, [clearError, reportError]);
+  }, [user?.id, clearError, reportError]);
 
   /**
    * 8. EXCLUIR CATEGORIA (deleteCategory)
-   * Remove a categoria do banco de dados e do estado local.
-   *
-   * @param {string} id - UUID da categoria
+   * Filtra por id e user_id.
    */
   const deleteCategory = useCallback(async (id) => {
+    if (!user?.id) return Promise.reject(new Error('Usuário não autenticado.'));
     try {
       clearError();
 
@@ -386,38 +420,62 @@ export const TransactionsProvider = ({ children }) => {
       const { error } = await supabase
         .from('categories')
         .delete()
-        .eq('id', id);
+        .eq('id', id)
+        .eq('user_id', user.id);
 
       if (error) {
-        // Trata erro de violação de chave estrangeira com mensagem explicativa
         if (error.code === '23503') {
           throw new Error('Não é possível excluir uma categoria que possui transações vinculadas.');
         }
         throw error;
       }
 
-      // Atualiza lista de categorias local
       setCategories((prev) => prev.filter((cat) => cat.id !== id));
       return true;
     } catch (error) {
       reportError(error);
       return Promise.reject(error);
     }
-  }, [clearError, reportError]);
+  }, [user?.id, clearError, reportError]);
 
   /**
-   * Inicialização: Carrega categorias e transações do mês ao montar o Provider
+   * Passo 3: Listener onAuthStateChange do Supabase
+   * SIGNED_OUT: limpa dados imediatamente
+   * SIGNED_IN: dispare fetchTransactions e fetchCategories com novo user.id
    */
   useEffect(() => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event === 'SIGNED_OUT' || !session?.user) {
+        clearAllData();
+      } else if (event === 'SIGNED_IN' && session?.user?.id) {
+        await fetchCategories(session.user.id);
+        await fetchTransactions({}, session.user.id);
+      }
+    });
+
+    return () => {
+      subscription?.unsubscribe();
+    };
+  }, [clearAllData, fetchCategories, fetchTransactions]);
+
+  /**
+   * Efeito reativo escutando a mudança de user:
+   * Carrega dados se autenticado, limpa completamente se desautenticado.
+   */
+  useEffect(() => {
+    if (!user?.id) {
+      clearAllData();
+      return;
+    }
+
     let isMounted = true;
 
     const initializeData = async () => {
       try {
         setIsLoading(true);
-        // Primeiro carrega as categorias para que a validação de category_id esteja pronta
-        const cats = await fetchCategories();
+        await fetchCategories(user.id);
         if (isMounted) {
-          await fetchTransactions();
+          await fetchTransactions({}, user.id);
         }
       } catch (err) {
         console.error('[TransactionsProvider] Falha na carga inicial:', err);
@@ -433,7 +491,7 @@ export const TransactionsProvider = ({ children }) => {
     return () => {
       isMounted = false;
     };
-  }, [fetchCategories, fetchTransactions]);
+  }, [user?.id, fetchCategories, fetchTransactions, clearAllData]);
 
   const value = {
     // Estados
@@ -460,6 +518,7 @@ export const TransactionsProvider = ({ children }) => {
 
     // Utilitários
     clearError,
+    clearAllData,
   };
 
   return (

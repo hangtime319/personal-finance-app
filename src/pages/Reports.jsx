@@ -12,6 +12,10 @@ export default function Reports() {
   // Passo 1: Estado local do calendário independente
   const [reportDate, setReportDate] = useState(new Date());
 
+  // Estado do Popover de Seleção Rápida de Data
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+  const [pickerYear, setPickerYear] = useState(new Date().getFullYear());
+
   // Estado do Modal de Exportação
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
@@ -141,44 +145,44 @@ export default function Reports() {
   return (
     <div className="bg-background text-on-surface antialiased selection:bg-primary selection:text-on-primary min-h-screen flex justify-center pb-28">
       {/* Mobile Container */}
-      <div className="w-full max-w-md mx-auto flex flex-col min-h-screen relative bg-surface">
+      <div className="w-full max-w-md mx-auto flex flex-col min-h-screen relative bg-slate-50 dark:bg-slate-900">
         
         {/* Header & Top Navigation */}
-        <header className="sticky top-0 z-40 bg-surface/90 backdrop-blur-md px-margin-mobile pt-3 pb-3">
+        <header className="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md px-margin-mobile pt-3 pb-3 border-b border-gray-200 dark:border-slate-800">
           <div className="flex items-center justify-between h-12">
             <div className="w-10 h-10 flex items-center justify-start">
               <button 
                 onClick={() => navigate('/')} 
                 aria-label="Voltar para início" 
-                className="w-9 h-9 flex items-center justify-center rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors active:scale-95"
+                className="w-9 h-9 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors active:scale-95 text-slate-700 dark:text-slate-200"
                 type="button"
               >
-                <span className="material-symbols-outlined text-on-surface-variant text-[20px]">arrow_back</span>
+                <span className="material-symbols-outlined text-[20px]">arrow_back</span>
               </button>
             </div>
-            <h1 className="font-headline-sm text-headline-sm text-on-surface font-bold tracking-tight text-center">
+            <h1 className="font-headline-sm text-headline-sm text-slate-900 dark:text-white font-bold tracking-tight text-center">
               Relatórios
             </h1>
             <div className="w-10 h-10 flex items-center justify-end">
               <button 
                 onClick={() => setIsExportModalOpen(true)}
                 aria-label="Compartilhar ou exportar" 
-                className="w-9 h-9 flex items-center justify-center rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors active:scale-95 cursor-pointer"
+                className="w-9 h-9 flex items-center justify-center rounded-xl bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors active:scale-95 text-slate-700 dark:text-slate-200 cursor-pointer"
                 type="button"
               >
-                <span className="material-symbols-outlined text-on-surface-variant text-[20px]">ios_share</span>
+                <span className="material-symbols-outlined text-[20px]">ios_share</span>
               </button>
             </div>
           </div>
 
           {/* Passo 2: Segmented Timeframe Switcher (Mensal / Anual) */}
-          <div className="mt-2 p-1 bg-surface-container-lowest rounded-xl flex items-center gap-1">
+          <div className="mt-2 p-1 bg-gray-100 dark:bg-slate-800/60 rounded-xl flex items-center gap-1">
             <button 
               onClick={() => setReportPeriod('monthly')}
               className={`flex-1 py-1.5 px-3 rounded-lg text-center font-label-md text-label-md transition-all duration-150 active:scale-95 ${
                 reportPeriod === 'monthly' 
-                  ? 'bg-surface-container-high text-primary shadow-sm font-semibold' 
-                  : 'text-on-surface-variant hover:text-on-surface'
+                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm font-semibold' 
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
               type="button"
             >
@@ -188,8 +192,8 @@ export default function Reports() {
               onClick={() => setReportPeriod('annual')}
               className={`flex-1 py-1.5 px-3 rounded-lg text-center font-label-md text-label-md transition-all duration-150 active:scale-95 ${
                 reportPeriod === 'annual' 
-                  ? 'bg-surface-container-high text-primary shadow-sm font-semibold' 
-                  : 'text-on-surface-variant hover:text-on-surface'
+                  ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm font-semibold' 
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
               type="button"
             >
@@ -198,105 +202,177 @@ export default function Reports() {
           </div>
 
           {/* Passo 3: Date Selector Pill */}
-          <div className="mt-3 flex items-center justify-between bg-surface-container-low px-3 py-2 rounded-2xl border border-outline-variant/10">
-            <button 
-              onClick={handlePrevDate} 
-              aria-label="Período anterior" 
-              className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors active:scale-95" 
-              type="button"
-            >
-              <span className="material-symbols-outlined text-[18px]">chevron_left</span>
-            </button>
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-primary text-[18px]">calendar_month</span>
-              <span className="font-label-md text-label-md text-on-surface font-semibold tracking-wide">
-                {formattedDateLabel}
-              </span>
+          <div className="relative mt-3">
+            <div className="flex items-center justify-between bg-gray-50 dark:bg-slate-800/40 px-3 py-2 rounded-2xl border border-gray-200 dark:border-slate-700">
+              <button 
+                onClick={handlePrevDate} 
+                aria-label="Período anterior" 
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors active:scale-95 cursor-pointer" 
+                type="button"
+              >
+                <span className="material-symbols-outlined text-[18px]">chevron_left</span>
+              </button>
+              
+              <button
+                type="button"
+                onClick={() => {
+                  setPickerYear(reportDate.getFullYear());
+                  setIsDatePickerOpen((prev) => !prev);
+                }}
+                className="flex items-center gap-1.5 hover:opacity-80 transition-opacity font-semibold cursor-pointer py-1 px-2 rounded-lg hover:bg-gray-200/50 dark:hover:bg-slate-700/50"
+              >
+                <span className="material-symbols-outlined text-emerald-500 dark:text-primary text-[18px]">calendar_month</span>
+                <span className="font-label-md text-label-md text-slate-900 dark:text-white font-semibold tracking-wide">
+                  {formattedDateLabel}
+                </span>
+                <span className="material-symbols-outlined text-[18px] text-slate-500 dark:text-slate-400">
+                  expand_more
+                </span>
+              </button>
+
+              <button 
+                onClick={handleNextDate} 
+                aria-label="Próximo período" 
+                className="w-8 h-8 rounded-full flex items-center justify-center text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors active:scale-95 cursor-pointer" 
+                type="button"
+              >
+                <span className="material-symbols-outlined text-[18px]">chevron_right</span>
+              </button>
             </div>
-            <button 
-              onClick={handleNextDate} 
-              aria-label="Próximo período" 
-              className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors active:scale-95" 
-              type="button"
-            >
-              <span className="material-symbols-outlined text-[18px]">chevron_right</span>
-            </button>
+
+            {/* Popover de Seleção Rápida */}
+            {isDatePickerOpen && (
+              <div className="absolute left-1/2 -translate-x-1/2 z-50 mt-2 p-4 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xl rounded-xl w-64 animate-in fade-in duration-150">
+                {/* Seletor de Ano */}
+                <div className="flex items-center justify-between pb-2 border-b border-gray-100 dark:border-slate-700">
+                  <button
+                    type="button"
+                    onClick={() => setPickerYear((y) => y - 1)}
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                    aria-label="Ano anterior"
+                  >
+                    <span className="material-symbols-outlined text-base">chevron_left</span>
+                  </button>
+                  <span className="font-label-md text-label-md font-bold text-slate-900 dark:text-white">
+                    {pickerYear}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPickerYear((y) => y + 1)}
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                    aria-label="Próximo ano"
+                  >
+                    <span className="material-symbols-outlined text-base">chevron_right</span>
+                  </button>
+                </div>
+
+                {/* Grid de Meses */}
+                <div className="grid grid-cols-3 gap-2 mt-4">
+                  {[
+                    'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun',
+                    'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'
+                  ].map((monthLabel, index) => {
+                    const isSelected = 
+                      reportDate.getMonth() === index && 
+                      reportDate.getFullYear() === pickerYear;
+
+                    return (
+                      <button
+                        key={monthLabel}
+                        type="button"
+                        onClick={() => {
+                          setReportDate(new Date(pickerYear, index, 1));
+                          setIsDatePickerOpen(false);
+                        }}
+                        className={`p-2 rounded-lg text-sm font-medium transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-primary text-on-primary font-bold shadow-sm'
+                            : 'text-slate-700 dark:text-slate-300 hover:bg-primary/20 hover:text-primary dark:hover:text-white'
+                        }`}
+                      >
+                        {monthLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </header>
 
         {/* Main Content Canvas */}
         <main className="flex-1 px-margin-mobile pt-2 space-y-4">
           {isLoadingReport && (
-            <div className="flex items-center justify-center py-2 gap-2 text-xs text-primary bg-primary/10 rounded-xl">
+            <div className="flex items-center justify-center py-2 gap-2 text-xs text-emerald-600 dark:text-primary bg-emerald-500/10 rounded-xl">
               <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
               <span>Carregando dados do relatório...</span>
             </div>
           )}
 
           {/* 1. Hero Analytical Summary Card */}
-          <section className="rounded-3xl bg-surface-container p-4 border border-outline-variant/20 shadow-md relative overflow-hidden">
-            <div className="flex items-center justify-between pb-3 border-b border-outline-variant/15">
+          <section className="rounded-3xl bg-white dark:bg-slate-800 shadow-sm dark:shadow-none p-4 border border-gray-200 dark:border-slate-700 relative overflow-hidden">
+            <div className="flex items-center justify-between pb-3 border-b border-gray-200 dark:border-slate-700">
               <div className="space-y-0.5">
-                <span className="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Economia Líquida</span>
+                <span className="font-label-sm text-label-sm text-slate-800 dark:text-gray-200 uppercase tracking-wider">Economia Líquida</span>
                 <div className="flex items-baseline gap-2">
-                  <span className={`font-headline-lg-mobile text-headline-lg-mobile font-bold tracking-tight ${netSavings >= 0 ? 'text-primary' : 'text-secondary'}`}>
+                  <span className="font-headline-lg-mobile text-headline-lg-mobile font-bold tracking-tight text-slate-900 dark:text-white">
                     {netSavings >= 0 ? '+' : ''}{formatCurrency(netSavings)}
                   </span>
                 </div>
               </div>
               <div className="flex flex-col items-end">
-                <span className="px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary font-label-sm text-label-sm font-semibold">
+                <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-label-sm text-label-sm font-semibold">
                   {savingsRate}% poupado
                 </span>
-                <span className="font-body-sm text-body-sm text-on-surface-variant mt-1">Taxa de poupança</span>
+                <span className="font-body-sm text-body-sm text-slate-500 dark:text-slate-400 mt-1">Taxa de poupança</span>
               </div>
             </div>
 
             {/* Inflows & Outflows Dual Metrics */}
             <div className="grid grid-cols-2 gap-3 pt-3">
               {/* Inflows */}
-              <div className="p-2.5 rounded-2xl bg-surface-container-low border border-outline-variant/10">
+              <div className="p-2.5 rounded-2xl bg-gray-50 dark:bg-slate-700/50 border border-gray-200 dark:border-slate-700">
                 <div className="flex items-center gap-1.5 mb-1">
-                  <div className="w-5 h-5 rounded-full bg-primary/15 flex items-center justify-center">
-                    <span className="material-symbols-outlined text-primary text-[14px]">arrow_downward</span>
+                  <div className="w-5 h-5 rounded-full bg-emerald-500/15 flex items-center justify-center">
+                    <span className="material-symbols-outlined text-emerald-600 dark:text-emerald-400 text-[14px]">arrow_downward</span>
                   </div>
-                  <span className="font-label-sm text-label-sm text-on-surface-variant">Entradas</span>
+                  <span className="font-label-sm text-label-sm text-slate-800 dark:text-gray-200">Entradas</span>
                 </div>
-                <p className="font-headline-sm text-headline-sm text-on-surface font-bold">{formatCurrency(totalIncome)}</p>
+                <p className="font-headline-sm text-headline-sm text-slate-900 dark:text-white font-bold">{formatCurrency(totalIncome)}</p>
               </div>
 
               {/* Outflows */}
-              <div className="p-2.5 rounded-2xl bg-surface-container-low border border-outline-variant/10">
+              <div className="p-2.5 rounded-2xl bg-gray-50 dark:bg-slate-700/50 border border-gray-200 dark:border-slate-700">
                 <div className="flex items-center gap-1.5 mb-1">
-                  <div className="w-5 h-5 rounded-full bg-secondary/15 flex items-center justify-center">
-                    <span className="material-symbols-outlined text-secondary text-[14px]">arrow_upward</span>
+                  <div className="w-5 h-5 rounded-full bg-rose-500/15 flex items-center justify-center">
+                    <span className="material-symbols-outlined text-rose-500 text-[14px]">arrow_upward</span>
                   </div>
-                  <span className="font-label-sm text-label-sm text-on-surface-variant">Saídas</span>
+                  <span className="font-label-sm text-label-sm text-slate-800 dark:text-gray-200">Saídas</span>
                 </div>
-                <p className="font-headline-sm text-headline-sm text-secondary font-bold">{formatCurrency(totalExpenses)}</p>
+                <p className="font-headline-sm text-headline-sm text-slate-900 dark:text-white font-bold">{formatCurrency(totalExpenses)}</p>
               </div>
             </div>
           </section>
 
           {/* 2. Category Spending Breakdown */}
-          <section className="rounded-2xl bg-surface-container p-4 border border-outline-variant/20 shadow-sm space-y-4">
+          <section className="rounded-2xl bg-white dark:bg-slate-800 shadow-sm dark:shadow-none p-4 border border-gray-200 dark:border-slate-700 space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="font-headline-sm text-headline-sm text-on-surface font-bold tracking-tight">Gastos por Categoria</h2>
-                <p className="font-body-sm text-body-sm text-on-surface-variant">
+                <h2 className="font-headline-sm text-headline-sm text-slate-900 dark:text-white font-bold tracking-tight">Gastos por Categoria</h2>
+                <p className="font-body-sm text-body-sm text-slate-500 dark:text-slate-400">
                   {expensesByCategory.length} {expensesByCategory.length === 1 ? 'categoria ativa' : 'categorias ativas'}
                 </p>
               </div>
               <div className="text-right">
-                <span className="font-headline-sm text-headline-sm text-secondary font-bold">{formatCurrency(totalExpenses)}</span>
-                <p className="font-label-sm text-label-sm text-on-surface-variant">Total despesas</p>
+                <span className="font-headline-sm text-headline-sm text-slate-900 dark:text-white font-bold">{formatCurrency(totalExpenses)}</span>
+                <p className="font-label-sm text-label-sm text-slate-500 dark:text-slate-400">Total despesas</p>
               </div>
             </div>
 
             <div className="space-y-3.5 pt-1">
               {expensesByCategory.length > 0 ? (
                 expensesByCategory.map((item) => (
-                  <div key={item.categoryId} className="p-2 rounded-xl bg-surface-container-low/60 hover:bg-surface-container-high transition-colors">
+                  <div key={item.categoryId} className="p-2 rounded-xl bg-gray-50 dark:bg-slate-700/50 border border-gray-200 dark:border-slate-700 hover:bg-gray-100 dark:hover:bg-slate-700 transition-colors">
                     <div className="flex items-center justify-between mb-1.5">
                       <div className="flex items-center gap-3">
                         <div 
@@ -310,19 +386,19 @@ export default function Reports() {
                           <span className="material-symbols-outlined text-[20px]">{item.icon || 'label'}</span>
                         </div>
                         <div>
-                          <h3 className="font-label-md text-label-md text-on-surface font-semibold">{item.name}</h3>
-                          <span className="font-body-sm text-body-sm text-on-surface-variant">Lançamentos de saída</span>
+                          <h3 className="font-label-md text-label-md text-slate-900 dark:text-white font-semibold">{item.name}</h3>
+                          <span className="font-body-sm text-body-sm text-slate-500 dark:text-slate-400">Lançamentos de saída</span>
                         </div>
                       </div>
                       <div className="text-right">
-                        <span className="font-label-md text-label-md text-on-surface font-bold">{formatCurrency(item.total)}</span>
+                        <span className="font-label-md text-label-md text-slate-900 dark:text-white font-bold">{formatCurrency(item.total)}</span>
                         <span className="block font-label-sm text-label-sm font-semibold" style={{ color: item.color }}>
                           {item.percentage}%
                         </span>
                       </div>
                     </div>
                     {/* Barra de progresso dinâmica */}
-                    <div className="w-full bg-surface-container-highest rounded-full h-1.5 overflow-hidden">
+                    <div className="w-full bg-gray-200 dark:bg-slate-600 rounded-full h-1.5 overflow-hidden">
                       <div 
                         className="h-full rounded-full transition-all duration-500" 
                         style={{ width: `${item.percentage}%`, backgroundColor: item.color }}
@@ -332,7 +408,7 @@ export default function Reports() {
                 ))
               ) : (
                 /* Passo 1: Limpeza do Empty State (sem ícone/SVG OFF) */
-                <div className="py-8 text-center text-on-surface-variant">
+                <div className="py-8 text-center text-slate-500 dark:text-slate-400">
                   <p className="text-body-md">Nenhuma despesa registrada para análise no período.</p>
                 </div>
               )}
@@ -341,17 +417,17 @@ export default function Reports() {
         </main>
 
         {/* Bottom Navigation */}
-        <nav aria-label="Navegação Principal" className="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-margin-mobile py-2 max-w-md mx-auto bg-surface-container rounded-t-xl shadow-lg backdrop-blur-md">
+        <nav aria-label="Navegação Principal" className="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-margin-mobile py-2 max-w-md mx-auto bg-white/95 dark:bg-slate-900/95 rounded-t-xl shadow-lg border-t border-gray-200 dark:border-slate-800 backdrop-blur-md">
           <Link 
             to="/" 
-            className="flex flex-col items-center justify-center text-on-surface-variant font-label-sm text-label-sm py-1 hover:text-primary transition-colors duration-150 active:scale-95"
+            className="flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 font-label-sm text-label-sm py-1 hover:text-emerald-500 dark:hover:text-primary transition-colors duration-150 active:scale-95"
           >
             <span className="material-symbols-outlined text-[24px]">dashboard</span>
             <span className="mt-0.5">Início</span>
           </Link>
           <Link 
             to="/extrato" 
-            className="flex flex-col items-center justify-center text-on-surface-variant font-label-sm text-label-sm py-1 hover:text-primary transition-colors duration-150 active:scale-95"
+            className="flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 font-label-sm text-label-sm py-1 hover:text-emerald-500 dark:hover:text-primary transition-colors duration-150 active:scale-95"
           >
             <span className="material-symbols-outlined text-[24px]">receipt_long</span>
             <span className="mt-0.5">Extrato</span>
@@ -359,15 +435,15 @@ export default function Reports() {
           <Link 
             to="/relatorios" 
             aria-current="page"
-            className="flex flex-col items-center justify-center text-primary font-label-md text-label-sm py-1 relative hover:text-primary transition-colors duration-150 active:scale-95"
+            className="flex flex-col items-center justify-center text-emerald-600 dark:text-primary font-label-md text-label-sm py-1 relative hover:text-emerald-500 dark:hover:text-primary transition-colors duration-150 active:scale-95"
           >
             <span className="material-symbols-outlined text-[24px]" style={{ fontVariationSettings: "'FILL' 1" }}>pie_chart</span>
             <span className="mt-0.5 font-bold">Relatórios</span>
-            <span className="w-1 h-1 rounded-full bg-primary mt-0.5"></span>
+            <span className="w-1 h-1 rounded-full bg-emerald-600 dark:bg-primary mt-0.5"></span>
           </Link>
           <Link 
             to="/perfil" 
-            className="flex flex-col items-center justify-center text-on-surface-variant font-label-sm text-label-sm py-1 hover:text-primary transition-colors duration-150 active:scale-95"
+            className="flex flex-col items-center justify-center text-slate-500 dark:text-slate-400 font-label-sm text-label-sm py-1 hover:text-emerald-500 dark:hover:text-primary transition-colors duration-150 active:scale-95"
           >
             <span className="material-symbols-outlined text-[24px]">person</span>
             <span className="mt-0.5">Perfil</span>
@@ -377,19 +453,19 @@ export default function Reports() {
         {/* Modal de 'Em Breve' para Exportação */}
         {isExportModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-            <div className="bg-surface-container-high rounded-3xl p-6 w-full max-w-sm text-center shadow-2xl border border-outline-variant/20 flex flex-col items-center animate-in fade-in zoom-in duration-200">
-              <div className="w-14 h-14 rounded-full bg-primary/15 text-primary flex items-center justify-center mb-4 border border-primary/20">
+            <div className="bg-white dark:bg-slate-800 rounded-3xl p-6 w-full max-w-sm text-center shadow-2xl border border-gray-200 dark:border-slate-700 flex flex-col items-center animate-in fade-in zoom-in duration-200">
+              <div className="w-14 h-14 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-primary flex items-center justify-center mb-4 border border-emerald-500/20">
                 <span className="material-symbols-outlined text-3xl">ios_share</span>
               </div>
-              <h3 className="text-headline-sm font-bold text-on-surface mb-2">
+              <h3 className="text-headline-sm font-bold text-slate-900 dark:text-white mb-2">
                 Exportar Relatório
               </h3>
-              <p className="text-body-md text-on-surface-variant mb-6 leading-relaxed">
+              <p className="text-body-md text-slate-600 dark:text-slate-300 mb-6 leading-relaxed">
                 A funcionalidade de exportar seus dados em CSV (Planilha) estará disponível em nossas próximas atualizações!
               </p>
               <button
                 onClick={() => setIsExportModalOpen(false)}
-                className="w-full h-12 rounded-xl bg-primary text-on-primary hover:brightness-105 font-label-lg font-bold transition-all shadow-md active:scale-95 cursor-pointer"
+                className="w-full h-12 rounded-xl bg-emerald-600 dark:bg-primary text-white hover:brightness-105 font-label-lg font-bold transition-all shadow-md active:scale-95 cursor-pointer"
                 type="button"
               >
                 Entendi

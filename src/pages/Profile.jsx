@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { supabase } from '../services/supabaseClient';
+import PrivacyModal from '../components/PrivacyModal';
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -8,10 +10,16 @@ export default function Profile() {
   const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
   const [isEditProfileModalOpen, setIsEditProfileModalOpen] = useState(false);
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [passwordMessage, setPasswordMessage] = useState('');
+  const [passwordIsError, setPasswordIsError] = useState(false);
+  const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
   const [isMyDataModalOpen, setIsMyDataModalOpen] = useState(false);
   const [isEmailSoonModalOpen, setIsEmailSoonModalOpen] = useState(false);
   const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
   const [isCurrencyModalOpen, setIsCurrencyModalOpen] = useState(false);
+  const [isPrivacyOpen, setIsPrivacyOpen] = useState(false);
   const [currentTheme, setCurrentTheme] = useState(localStorage.getItem('theme') || 'dark');
   const [editName, setEditName] = useState(user?.user_metadata?.display_name || '');
 
@@ -42,6 +50,39 @@ export default function Profile() {
       navigate('/login');
     } catch (error) {
       console.error('[Profile] Erro ao fazer logout:', error);
+    }
+  };
+
+  const handleUpdatePassword = async (e) => {
+    if (e) e.preventDefault();
+    if (!newPassword || newPassword.length < 6) {
+      setPasswordMessage('A nova senha deve conter pelo menos 6 caracteres.');
+      setPasswordIsError(true);
+      return;
+    }
+
+    try {
+      setIsUpdatingPassword(true);
+      setPasswordMessage('');
+      setPasswordIsError(false);
+
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+
+      setPasswordMessage('Senha alterada com sucesso!');
+      setPasswordIsError(false);
+      setNewPassword('');
+
+      setTimeout(() => {
+        setIsPasswordModalOpen(false);
+        setPasswordMessage('');
+      }, 2000);
+    } catch (err) {
+      console.error('[UpdatePassword Error]:', err);
+      setPasswordMessage(err?.message || 'Erro ao alterar a senha.');
+      setPasswordIsError(true);
+    } finally {
+      setIsUpdatingPassword(false);
     }
   };
 
@@ -111,7 +152,7 @@ export default function Profile() {
                   {/* Subtle Member Badge */}
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary/10 border border-primary/25 mt-0.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
-                    <span className="text-label-sm font-label-sm text-primary tracking-wide">Plano Pro • Conta Ativa</span>
+                    <span className="text-label-sm font-label-sm text-primary tracking-wide">Conta Ativa</span>
                   </div>
                 </div>
               </div>
@@ -170,20 +211,24 @@ export default function Profile() {
                 </div>
                 <span className="material-symbols-outlined text-gray-400 dark:text-gray-500 text-[20px] group-hover:text-slate-800 dark:group-hover:text-slate-200 group-hover:translate-x-0.5 transition-all">chevron_right</span>
               </button>
-              {/* Segurança e Senha */}
+              {/* Alterar Senha */}
               <button
                 type="button"
-                onClick={() => setIsSecurityModalOpen(true)}
+                onClick={() => {
+                  setNewPassword('');
+                  setPasswordMessage('');
+                  setPasswordIsError(false);
+                  setIsPasswordModalOpen(true);
+                }}
                 className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-gray-50 dark:hover:bg-slate-700/60 transition-colors group cursor-pointer"
               >
                 <div className="flex items-center gap-3.5">
                   <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-slate-700 flex items-center justify-center text-primary group-hover:scale-105 transition-transform">
                     <span className="material-symbols-outlined text-[20px]">lock_reset</span>
                   </div>
-                  <span className="text-body-md font-body-md font-medium text-slate-800 dark:text-slate-100">Segurança e Senha</span>
+                  <span className="text-body-md font-body-md font-medium text-slate-800 dark:text-slate-100">Alterar Senha</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20 text-label-sm font-label-sm">Autenticado</span>
                   <span className="material-symbols-outlined text-gray-400 dark:text-gray-500 text-[20px] group-hover:text-slate-800 dark:group-hover:text-slate-200 group-hover:translate-x-0.5 transition-all">chevron_right</span>
                 </div>
               </button>
@@ -255,34 +300,12 @@ export default function Profile() {
               <span className="text-label-sm font-label-sm uppercase tracking-wider text-gray-500 dark:text-gray-400">Dados e Privacidade</span>
             </div>
             <div className="bg-white dark:bg-slate-800 rounded-2xl border border-gray-200 dark:border-slate-700 divide-y divide-gray-200 dark:divide-slate-700 overflow-hidden shadow-sm dark:shadow-none">
-              {/* Exportar Planilha */}
-              <button className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-gray-50 dark:hover:bg-slate-700/60 transition-colors group">
-                <div className="flex items-center gap-3.5">
-                  <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary group-hover:scale-105 transition-transform">
-                    <span className="material-symbols-outlined text-[20px]">table_chart</span>
-                  </div>
-                  <div>
-                    <span className="text-body-md font-body-md font-medium text-slate-800 dark:text-slate-100 block">Exportar Planilha</span>
-                    <span className="text-body-sm font-body-sm text-primary">Relatórios em CSV ou Excel</span>
-                  </div>
-                </div>
-                <span className="material-symbols-outlined text-primary text-[20px] group-hover:translate-x-0.5 transition-transform">chevron_right</span>
-              </button>
-              {/* Backup na Nuvem */}
-              <button className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-gray-50 dark:hover:bg-slate-700/60 transition-colors group">
-                <div className="flex items-center gap-3.5">
-                  <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-slate-700 flex items-center justify-center text-primary group-hover:scale-105 transition-transform">
-                    <span className="material-symbols-outlined text-[20px]">cloud_done</span>
-                  </div>
-                  <span className="text-body-md font-body-md font-medium text-slate-800 dark:text-slate-100">Backup na Nuvem</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-body-sm font-body-sm text-gray-500 dark:text-gray-400">Sincronizado (Supabase)</span>
-                  <span className="material-symbols-outlined text-gray-400 dark:text-gray-500 text-[20px] group-hover:text-slate-800 dark:group-hover:text-slate-200 group-hover:translate-x-0.5 transition-all">chevron_right</span>
-                </div>
-              </button>
               {/* Privacidade e Termos */}
-              <button className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-gray-50 dark:hover:bg-slate-700/60 transition-colors group">
+              <button
+                type="button"
+                onClick={() => setIsPrivacyOpen(true)}
+                className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-gray-50 dark:hover:bg-slate-700/60 transition-colors group cursor-pointer"
+              >
                 <div className="flex items-center gap-3.5">
                   <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-slate-700 flex items-center justify-center text-primary group-hover:scale-105 transition-transform">
                     <span className="material-symbols-outlined text-[20px]">policy</span>
@@ -424,6 +447,78 @@ export default function Profile() {
                   Salvar
                 </button>
               </div>
+            </div>
+          </div>
+        )}
+
+        {/* Modal Alterar Senha */}
+        {isPasswordModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+            <div className="bg-white dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-2xl p-6 w-full max-w-sm shadow-xl flex flex-col gap-4 text-slate-800 dark:text-white">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-primary/20 text-primary flex items-center justify-center shrink-0 border border-primary/30">
+                  <span className="material-symbols-outlined text-xl">lock_reset</span>
+                </div>
+                <h3 className="text-headline-sm font-headline-sm font-bold text-slate-900 dark:text-white">
+                  Alterar Senha
+                </h3>
+              </div>
+
+              <p className="text-body-sm font-body-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+                Digite sua nova senha de acesso. Ela deve conter pelo menos 6 caracteres.
+              </p>
+
+              <form onSubmit={handleUpdatePassword} className="space-y-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 dark:text-slate-300 mb-1" htmlFor="new-password">
+                    Nova Senha
+                  </label>
+                  <input
+                    id="new-password"
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Digite a nova senha"
+                    className="w-full h-12 px-4 bg-gray-50 dark:bg-slate-700 border border-gray-300 dark:border-transparent text-slate-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary text-body-md transition-all"
+                    required
+                    minLength={6}
+                  />
+                </div>
+
+                {passwordMessage && (
+                  <p className={`text-sm font-medium ${passwordIsError ? 'text-rose-500' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                    {passwordMessage}
+                  </p>
+                )}
+
+                <div className="grid grid-cols-2 gap-3 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsPasswordModalOpen(false);
+                      setPasswordMessage('');
+                      setNewPassword('');
+                    }}
+                    className="h-11 rounded-xl bg-gray-100 dark:bg-slate-700 hover:bg-gray-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-label-md font-semibold transition-all cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isUpdatingPassword}
+                    className="h-11 rounded-xl bg-primary text-on-primary font-label-md font-semibold hover:brightness-110 active:scale-[0.98] transition-all shadow-md cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
+                  >
+                    {isUpdatingPassword ? (
+                      <>
+                        <span className="material-symbols-outlined text-sm animate-spin">progress_activity</span>
+                        <span>Salvando...</span>
+                      </>
+                    ) : (
+                      <span>Salvar Nova Senha</span>
+                    )}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}
@@ -630,6 +725,12 @@ export default function Profile() {
             </div>
           </div>
         )}
+
+        {/* Modal de Privacidade (LGPD) */}
+        <PrivacyModal
+          isOpen={isPrivacyOpen}
+          onClose={() => setIsPrivacyOpen(false)}
+        />
       </main>
     </div>
   );

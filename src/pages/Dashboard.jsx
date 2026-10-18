@@ -81,6 +81,9 @@ export default function Dashboard() {
     };
   }, [transactions]);
 
+  // Porcentagem de economia calculada sobre a receita total
+  const savingsPercentage = totalIncome > 0 ? ((totalIncome - totalExpense) / totalIncome) * 100 : 100;
+
   // Taxa de economia (% de receitas poupadas)
   const savingsRate = useMemo(() => {
     if (totalIncome <= 0) return 0;
@@ -202,12 +205,6 @@ export default function Dashboard() {
                 </p>
               </div>
             </div>
-
-            {/* Indicador de Status do Mês */}
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gray-100 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 text-label-sm font-label-sm text-primary">
-              <span className="material-symbols-outlined text-xs">lock_open</span>
-              Mês Aberto
-            </span>
           </div>
 
           {/* Seletor de Período */}
@@ -319,6 +316,18 @@ export default function Dashboard() {
               </span>
             </div>
           </section>
+
+          {/* Banner de Alerta de Economia */}
+          {savingsPercentage <= 10 && totalIncome > 0 && (
+            <div className="bg-orange-100 dark:bg-orange-900/30 border border-orange-300 dark:border-orange-800 rounded-lg p-4 mb-6 flex items-start gap-3">
+              <span className="material-symbols-outlined text-orange-800 dark:text-orange-300 text-xl shrink-0 mt-0.5">
+                warning
+              </span>
+              <p className="text-body-sm font-body-sm text-orange-800 dark:text-orange-300 leading-snug">
+                <strong>Alerta de Economia:</strong> Você já utilizou 90% ou mais da sua receita este mês. Fique de olho nos próximos gastos!
+              </p>
+            </div>
+          )}
 
           {/* 3. Botão de Ação Rápida (FAB Inline Ergonômico) */}
           <section>
