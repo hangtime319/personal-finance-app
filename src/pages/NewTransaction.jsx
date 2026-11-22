@@ -1,6 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useTransactions } from '../hooks/useTransactions';
+import { formatCurrencyInput, parseCurrencyToNumber } from '../utils/formatters';
+
+export { formatCurrencyInput, parseCurrencyToNumber };
 
 const getTodayString = () => {
   const d = new Date();
@@ -43,7 +46,10 @@ export default function NewTransaction() {
       const transactionToEdit = transactions.find((tx) => String(tx.id) === String(id));
       if (transactionToEdit) {
         setTitle(transactionToEdit.title || transactionToEdit.description || '');
-        setAmount(String(transactionToEdit.amount ?? ''));
+        const initialAmount = transactionToEdit.amount != null
+          ? formatCurrencyInput(Number(transactionToEdit.amount))
+          : '';
+        setAmount(initialAmount);
         setType(transactionToEdit.type || 'expense');
         setCategoryId(transactionToEdit.category_id || transactionToEdit.category?.id || '');
         if (transactionToEdit.date) {
@@ -80,9 +86,8 @@ export default function NewTransaction() {
       return;
     }
 
-    const cleanAmount = String(amount).replace(',', '.').trim();
-    const parsedAmount = parseFloat(cleanAmount);
-    if (!cleanAmount || isNaN(parsedAmount) || parsedAmount <= 0) {
+    const parsedAmount = parseCurrencyToNumber(amount);
+    if (!amount || isNaN(parsedAmount) || parsedAmount <= 0) {
       setErrorMessage('Por favor, informe um valor monetário válido maior que zero.');
       return;
     }
@@ -253,11 +258,11 @@ export default function NewTransaction() {
                 aria-label="Valor monetário"
                 className="w-full bg-transparent border-none p-0 text-numeric-balance font-numeric-balance tracking-tight focus:ring-0 focus:outline-none text-slate-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500"
                 id="amount-input"
-                inputMode="decimal"
+                inputMode="numeric"
                 placeholder="0,00"
                 type="text"
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                onChange={(e) => setAmount(formatCurrencyInput(e.target.value))}
                 autoFocus={!isEditing}
                 required
               />
