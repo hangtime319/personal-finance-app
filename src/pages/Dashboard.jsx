@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useTransactions } from '../hooks/useTransactions';
+import { useAuth } from '../hooks/useAuth';
 
 /**
  * Utilitário de formatação de valores monetários no padrão BRL (R$ 0,00)
@@ -51,8 +52,16 @@ const MONTH_NAMES = [
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { transactions = [], categories = [], isLoading, currentDateFilter, setCurrentDateFilter } = useTransactions();
   const [showBalance, setShowBalance] = useState(true);
+
+  const userName =
+    user?.user_metadata?.full_name?.trim() ||
+    user?.user_metadata?.display_name?.trim() ||
+    user?.user_metadata?.name?.trim() ||
+    user?.email?.split('@')[0]?.trim();
+  const headerTitle = userName ? `Olá, ${userName}` : 'Dashboard';
 
   // Estados locais do Filtro de Transações
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
@@ -199,7 +208,7 @@ export default function Dashboard() {
                 <span className="material-symbols-outlined text-lg">table_chart</span>
               </div>
               <div>
-                <h1 className="text-headline-sm font-headline-sm tracking-tight text-slate-900 dark:text-slate-50">Dashboard</h1>
+                <h1 className="text-headline-sm font-headline-sm tracking-tight text-slate-900 dark:text-slate-50">{headerTitle}</h1>
                 <p className="text-label-sm font-label-sm text-gray-500 dark:text-gray-400 flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-primary inline-block"></span> Planilha Inteligente
                 </p>

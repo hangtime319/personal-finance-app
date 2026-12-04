@@ -66,8 +66,9 @@ export const AuthProvider = ({ children }) => {
   const logout = signOut;
 
   const updateUserName = async (newName) => {
+    const trimmedName = newName?.trim() || '';
     const { data, error } = await supabase.auth.updateUser({
-      data: { display_name: newName },
+      data: { display_name: trimmedName, full_name: trimmedName },
     });
     if (error) throw error;
     if (data?.user) {

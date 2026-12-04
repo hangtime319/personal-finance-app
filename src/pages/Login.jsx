@@ -39,11 +39,12 @@ export default function Login() {
         await login(email, password);
         navigate('/');
       } else {
+        const trimmedName = name.trim();
         const { data, error: signUpError } = await supabase.auth.signUp({
           email,
           password,
           options: {
-            data: { display_name: name, full_name: name },
+            data: { display_name: trimmedName, full_name: trimmedName },
           },
         });
 

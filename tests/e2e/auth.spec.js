@@ -111,7 +111,7 @@ test.describe('Fluxo Crítico de Autenticação - Economizaê / Bolso', () => {
     await expect(page).toHaveURL('/', { timeout: 10000 });
 
     // Verificar se elementos essenciais da tela de Início estão visíveis
-    const dashboardTitle = page.getByRole('heading', { name: /dashboard/i });
+    const dashboardTitle = page.getByRole('heading', { name: /olá, usuário qa/i });
     const balanceIndicator = page.getByText(/saldo líquido atual/i);
     const incomeIndicator = page.getByText(/entradas do mês/i);
 
