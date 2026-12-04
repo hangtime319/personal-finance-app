@@ -8,6 +8,7 @@ import Reports from './pages/Reports';
 import Login from './pages/Login';
 import Profile from './pages/Profile';
 import PrivateRoute from './components/PrivateRoute';
+import { OnboardingController } from './components/OnboardingModal';
 
 function App() {
   return (
@@ -78,6 +79,7 @@ function App() {
           {/* Redirecionamento padrão */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <OnboardingController />
       </div>
     </BrowserRouter>
   );

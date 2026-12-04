@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { supabase } from '../services/supabaseClient';
 import PrivacyModal from '../components/PrivacyModal';
+import { reopenOnboarding } from '../components/OnboardingModal';
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -288,6 +289,23 @@ export default function Profile() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-body-sm font-body-sm text-primary font-medium">BRL (R$)</span>
+                  <span className="material-symbols-outlined text-gray-400 dark:text-gray-500 text-[20px] group-hover:text-slate-800 dark:group-hover:text-slate-200 group-hover:translate-x-0.5 transition-all">chevron_right</span>
+                </div>
+              </button>
+              {/* Reabrir tutorial */}
+              <button
+                type="button"
+                onClick={() => reopenOnboarding()}
+                className="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-gray-50 dark:hover:bg-slate-700/60 transition-colors group cursor-pointer"
+              >
+                <div className="flex items-center gap-3.5">
+                  <div className="w-9 h-9 rounded-xl bg-gray-100 dark:bg-slate-700 flex items-center justify-center text-primary group-hover:scale-105 transition-transform">
+                    <span className="material-symbols-outlined text-[20px]">school</span>
+                  </div>
+                  <span className="text-body-md font-body-md font-medium text-slate-800 dark:text-slate-100">Tutorial de Boas-vindas</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-body-sm font-body-sm text-gray-500 dark:text-gray-400">Reabrir tutorial</span>
                   <span className="material-symbols-outlined text-gray-400 dark:text-gray-500 text-[20px] group-hover:text-slate-800 dark:group-hover:text-slate-200 group-hover:translate-x-0.5 transition-all">chevron_right</span>
                 </div>
               </button>
